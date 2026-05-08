@@ -3,6 +3,7 @@ local.settings.json
 .vscode/
 .venv/
 .env
+README.md
 
 # python cache
 __pycache__/
@@ -23,3 +24,6 @@ AzuriteConfig/
 # tests (optional)
 tests/
 test/
+
+
+

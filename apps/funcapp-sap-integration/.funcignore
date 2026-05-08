@@ -1,0 +1,25 @@
+# never deploy local settings
+local.settings.json
+**/local.settings.json
+
+# editor & venv
+.vscode/
+**/.vscode/
+.venv/
+**/.venv/
+.env
+**/.env
+
+# python cache
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# local azurite artefacts 
+__azurite_db_*__
+__blobstorage__/
+__queuestorage__/
+
+# Docs / misc
+*.md
