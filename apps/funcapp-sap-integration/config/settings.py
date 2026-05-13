@@ -16,6 +16,9 @@ class Settings:
     SAP_USERNAME = getenv("SAP_USERNAME", "")
     SAP_PASSWORD = getenv("SAP_PASSWORD", "")
 
+    # approval state persistence
+    TABLE_DRAFT_NAME = getenv("TABLE_DRAFT_NAME", "orderdrafts")
+
     # misc
     APP_NAME = getenv("APP_NAME", "funcapp-sap-integration")
 

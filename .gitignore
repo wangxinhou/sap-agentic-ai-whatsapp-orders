@@ -22,3 +22,6 @@ __azurite_db*__.json
 
 # ===== Logs =====
 *.log
+
+# ===== Claude Code =====
+.claude/

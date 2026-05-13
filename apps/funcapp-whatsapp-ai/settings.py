@@ -34,4 +34,8 @@ class Settings:
     APPROVER_WHITELIST = getenv("APPROVER_WHITELIST", "")
     AUTO_APPROVE_CONFIDENCE = float(getenv("AUTO_APPROVE_CONFIDENCE", "0.92"))
 
+    # human-in-the-loop
+    APPROVER_WHATSAPP = getenv("APPROVER_WHATSAPP", "")   # e.g. whatsapp:+6512345678
+    TABLE_DRAFT_NAME  = getenv("TABLE_DRAFT_NAME", "orderdrafts")
+
 settings = Settings()
