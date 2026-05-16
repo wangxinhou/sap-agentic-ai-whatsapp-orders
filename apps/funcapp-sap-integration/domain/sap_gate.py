@@ -7,10 +7,11 @@ from domain.approval_state import ApprovalState
 
 
 READ_ONLY_INTENTS = {
+    "stock_check",
     "inventory_query",
+    "inventory_check",
     "order_status",
     "order_status_query",
-    "inventory_check",
 }
 
 WRITE_INTENTS = {

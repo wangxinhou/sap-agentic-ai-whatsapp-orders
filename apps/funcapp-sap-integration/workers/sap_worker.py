@@ -69,15 +69,24 @@ def _handle_stock_check(draft: dict, sender: str, draft_id: str) -> None:
 
 def _extract_order_number(draft: dict) -> str:
     """Best-effort: look for an order number in items or raw text."""
+    import re
+    order_re = re.compile(r'^\d{7,10}$')
+
     for it in (draft.get("items") or []):
         if isinstance(it, dict):
-            for key in ("order_number", "sales_order", "material"):
+            for key in ("order_number", "sales_order", "material", "description", "text"):
                 v = str(it.get(key) or "").strip()
-                if v and v.isdigit():
+                if order_re.match(v):
                     return v
-    raw = str(draft.get("rawText") or "").strip()
-    import re
-    m = re.search(r'\b(\d{7,10})\b', raw)
+
+    # rawText key (direct from ai_worker) or raw.raw (after OrderDraft serialization)
+    raw_text = str(draft.get("rawText") or "").strip()
+    if not raw_text:
+        raw = draft.get("raw")
+        if isinstance(raw, dict):
+            raw_text = str(raw.get("raw") or raw.get("rawText") or "").strip()
+
+    m = re.search(r'\b(\d{7,10})\b', raw_text)
     return m.group(1) if m else ""
 
 

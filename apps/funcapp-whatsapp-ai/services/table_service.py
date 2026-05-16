@@ -30,3 +30,30 @@ def update_draft_approval(draft_id: str, approval_status: str) -> dict | None:
         return draft
     except (ResourceNotFoundError, KeyError):
         return None
+
+
+def _approver_key(approver: str) -> str:
+    return approver.replace("whatsapp:", "").lstrip("+").replace("+", "")
+
+
+def set_pending_approval(approver: str, draft_id: str) -> None:
+    key = _approver_key(approver)
+    entity = {"PartitionKey": "pending", "RowKey": key, "draft_id": draft_id}
+    _client().upsert_entity(entity)
+
+
+def get_pending_draft_id(approver: str) -> str | None:
+    key = _approver_key(approver)
+    try:
+        entity = _client().get_entity("pending", key)
+        return entity.get("draft_id")
+    except ResourceNotFoundError:
+        return None
+
+
+def clear_pending_approval(approver: str) -> None:
+    key = _approver_key(approver)
+    try:
+        _client().delete_entity("pending", key)
+    except ResourceNotFoundError:
+        pass

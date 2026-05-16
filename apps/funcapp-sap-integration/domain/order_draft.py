@@ -18,7 +18,7 @@ class OrderItem:
 
 @dataclass
 class OrderDraft:
-    draft_id: str = field(default_factory=lambda: f"DRAFT-{uuid.uuid4().hex[:10].upper()}")
+    draft_id: str = field(default_factory=lambda: f"DRAFT-{uuid.uuid4().hex[:6].upper()}")
     correlation_id: str = field(default_factory=lambda: uuid.uuid4().hex)
     channel: str = "whatsapp"
     sender: str = ""
@@ -45,9 +45,9 @@ class OrderDraft:
         for it in items_raw:
             if isinstance(it, dict):
                 items.append(OrderItem(
-                    text=str(it.get("text") or ""),
+                    text=str(it.get("text") or it.get("description") or ""),
                     material=it.get("material"),
-                    qty=it.get("qty"),
+                    qty=it.get("qty") if it.get("qty") is not None else it.get("quantity"),
                     uom=it.get("uom"),
                 ))
             else:
@@ -63,7 +63,7 @@ class OrderDraft:
             items=items,
             approval_status=ApprovalState.normalise(data.get("approval_status")),
             approver=data.get("approver"),
-            raw=data.get("raw") if isinstance(data.get("raw"), dict) else {"raw": data.get("raw")},
+            raw=(lambda r, rt: r if isinstance(r, dict) else {"raw": rt or r})(data.get("raw"), data.get("rawText")),
             meta=data.get("meta") if isinstance(data.get("meta"), dict) else {},
             created_at=float(data.get("created_at") or time.time()),
         )

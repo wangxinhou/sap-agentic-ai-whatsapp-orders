@@ -12,18 +12,26 @@ from domain.rules import should_auto_approve, is_whitelisted
 
 bp = func.Blueprint()
 
-# Matches "APPROVE DRAFT-XXXXXXXX" or "REJECT DRAFT-XXXXXXXX" (case-insensitive)
-_APPROVAL_RE = re.compile(r'^\s*(APPROVE|REJECT)\s+(DRAFT-[A-F0-9]+)\s*$', re.IGNORECASE)
+# Matches "APPROVE" / "REJECT" with optional trailing draft ID
+_APPROVAL_RE = re.compile(r'^\s*(APPROVE|REJECT)(?:\s+(DRAFT-[A-F0-9]+))?\s*$', re.IGNORECASE)
 
 
-def _handle_approval_response(sender: str, action: str, draft_id: str) -> None:
-    from services.table_service import get_draft, update_draft_approval
+def _handle_approval_response(sender: str, action: str, draft_id: str | None) -> None:
+    from services.table_service import get_draft, update_draft_approval, get_pending_draft_id, clear_pending_approval
     from services.twilio_service import send_whatsapp
+
+    if not draft_id:
+        draft_id = get_pending_draft_id(sender)
+    if not draft_id:
+        send_whatsapp(to_number=sender, body="⚠️ No pending order found. Nothing to approve or reject.")
+        logging.warning("[APP1][approval] no pending draft for %s", sender)
+        return
 
     draft = get_draft(draft_id)
     if not draft:
         send_whatsapp(to_number=sender, body=f"⚠️ Draft {draft_id} not found or already processed.")
         logging.warning("[APP1][approval] %s requested by %s — not found in table", draft_id, sender)
+        clear_pending_approval(sender)
         return
 
     if action == "APPROVE":
@@ -34,6 +42,7 @@ def _handle_approval_response(sender: str, action: str, draft_id: str) -> None:
             logging.info("[APP1][approval] %s APPROVED by %s → re-queued to order-draft", draft_id, sender)
         else:
             send_whatsapp(to_number=sender, body=f"⚠️ Could not update {draft_id}. Please try again.")
+            return
     else:
         draft["approval_status"] = "REJECTED"
         result = {
@@ -48,6 +57,8 @@ def _handle_approval_response(sender: str, action: str, draft_id: str) -> None:
         send_message(settings.QUEUE_SAP_RESULT, json.dumps(result, ensure_ascii=False))
         send_whatsapp(to_number=sender, body=f"❌ {draft_id} rejected.")
         logging.info("[APP1][approval] %s REJECTED by %s", draft_id, sender)
+
+    clear_pending_approval(sender)
 
 
 # -----------------------------
@@ -210,12 +221,13 @@ def ai_worker(msg: func.QueueMessage) -> None:
     num_media = _get_int(inbound.get("numMedia", 0), 0)
 
     # Short-circuit: approver responding to a pending approval request
-    m = _APPROVAL_RE.match(text.strip() if text else "")
-    if m and is_whitelisted(sender):
+    _approval_match = _APPROVAL_RE.match(text.strip() if text else "")
+    if _approval_match and is_whitelisted(sender):
+        raw_id = _approval_match.group(2)
         _handle_approval_response(
             sender=sender,
-            action=m.group(1).upper(),
-            draft_id=m.group(2).upper(),
+            action=_approval_match.group(1).upper(),
+            draft_id=raw_id.upper() if raw_id else None,
         )
         return
 
@@ -272,9 +284,13 @@ def ai_worker(msg: func.QueueMessage) -> None:
         reason = "AOAI not configured; used fallback text parser"
 
     # 2) Human-in-the-loop gate (business decision)
-    # - If model says needs review OR confidence below threshold OR sender not whitelisted -> PENDING
-    auto_ok = should_auto_approve(confidence, sender)  # whitelist + threshold gate 
-    approval = "APPROVED" if (auto_ok and not needs_review) else "PENDING"
+    # Read-only queries run immediately — no approval needed
+    READ_ONLY = {"stock_check", "inventory_query", "inventory_check", "order_status", "order_status_query"}
+    if intent in READ_ONLY:
+        approval = "APPROVED"
+    else:
+        auto_ok = should_auto_approve(confidence, sender)  # whitelist + threshold gate
+        approval = "APPROVED" if (auto_ok and not needs_review) else "PENDING"
 
     draft = {
         "sender": sender,

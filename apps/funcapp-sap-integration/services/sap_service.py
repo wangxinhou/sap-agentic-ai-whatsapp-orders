@@ -31,18 +31,25 @@ def _base_url() -> str:
 def _fetch_csrf_token(session: requests.Session, url: str) -> str:
     """
     SAP OData requires a CSRF token for POST/PUT/DELETE.
-    Fetch it by doing a GET with X-CSRF-Token: Fetch.
+    Try fetching from the service document root first, then the given url.
+    If the token returned is 'Required' or empty, return empty string (sandbox may not need it).
     """
-    r = session.get(
-        url,
-        headers={**_base_headers(), "X-CSRF-Token": "Fetch"},
-        auth=_auth(),
-        timeout=15,
-    )
-    token = r.headers.get("X-CSRF-Token", "")
-    if not token:
-        logging.warning("[OData] CSRF token not returned — proceeding without it")
-    return token
+    for fetch_url in [url, _base_url() + "/sap/opu/odata/sap/API_SALES_ORDER_SRV/"]:
+        try:
+            r = session.get(
+                fetch_url,
+                headers={**_base_headers(), "X-CSRF-Token": "Fetch"},
+                auth=_auth(),
+                timeout=15,
+            )
+            token = r.headers.get("X-CSRF-Token", "")
+            if token and token.lower() not in ("required", "fetch"):
+                logging.info("[OData] CSRF token fetched from %s", fetch_url)
+                return token
+        except Exception as exc:
+            logging.warning("[OData] CSRF fetch failed for %s: %s", fetch_url, exc)
+    logging.warning("[OData] CSRF token not available — proceeding without it")
+    return ""
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +114,9 @@ def create_sales_order_odata(draft: dict) -> dict:
     session = requests.Session()
     csrf = _fetch_csrf_token(session, collection_url + "?$top=1")
 
-    headers = {**_base_headers(), "X-CSRF-Token": csrf}
+    headers = {**_base_headers()}
+    if csrf:
+        headers["X-CSRF-Token"] = csrf
     r = session.post(
         collection_url,
         data=json.dumps(payload),
