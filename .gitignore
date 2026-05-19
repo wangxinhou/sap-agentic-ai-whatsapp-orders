@@ -2,6 +2,9 @@
 local.settings.json
 .secrets
 .env
+*.env
+.env.*
+AzuriteConfig
 
 # ===== Python =====
 __pycache__/
@@ -25,3 +28,6 @@ __azurite_db*__.json
 
 # ===== Claude Code =====
 .claude/
+
+# ===== docs =====
+docs/
