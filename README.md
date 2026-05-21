@@ -244,7 +244,7 @@ This project is designed as a foundation. Natural next steps:
 **Adrian Wang** — SAP Enterprise Architect  
 Exploring practical Agentic AI use cases on SAP enterprise systems.
 
-- [LinkedIn](https://www.linkedin.com/in/adrianwang)
+- [LinkedIn](https://www.linkedin.com/in/adrianwangxinhou)
 - [SAP Community](https://community.sap.com)
 - [GitHub](https://github.com/wangxinhou)
 
